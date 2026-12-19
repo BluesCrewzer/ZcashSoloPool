@@ -93,3 +93,4 @@
 
 - Rejected shares are logged at info level with the reason, worker and job id (`Share Rejected: <reason> worker=<name> job=<id>`); before, the reason was only logged at debug level.
 - Log lines no longer carry raw miner-supplied text. The authorize line, the `[Stratum][Audit]` line (`pool.submitAudit`) and the debug submit lines strip control characters from the user/worker name, job id, nTime and nonce, and cap the job id at 64 characters. Before, a newline in any of these split the log line, so a miner could write a fake log line.
+- NU8: the block reward display reads V7 (ZIP 248) coinbases. Under NU8, zebrad 8.0.0 templates carry a V7 coinbase, which the v5/v6-only parser rejected, so the dashboard and API showed `blockReward` as `--` (or `pool.blockReward`) and a found block recorded that fallback. Display only: blocks always used Zebra's coinbase verbatim, and the header's merkle root and block commitments match the node's `defaultroots` on NU8 templates.
