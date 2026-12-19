@@ -57,7 +57,13 @@ const state = {
   minersSortDir: "desc",
   lastData: null,
   refreshTimerId: null,
+  countdownTimerId: null,
+  nextRefreshAt: null,
+  refreshSeq: 0,
+  refreshInFlight: false,
 };
+
+const REFRESH_STORAGE_KEY = "zcashSoloPool.refreshMs";
 
 function getDashboardConfig() {
   return (typeof window !== "undefined" && window.DASHBOARD_CONFIG && typeof window.DASHBOARD_CONFIG === "object")
@@ -73,9 +79,23 @@ function getDefaultApiKey() {
   return String(getDashboardConfig().apiKey || "").trim();
 }
 
+// Auto-refresh interval in ms; 0 = off. The browser's saved choice wins over the server's default.
+function validRefreshMs(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && (n === 0 || n >= 5000) ? n : null;
+}
+
 function getRefreshMs() {
-  const value = Number(getDashboardConfig().refreshMs);
-  return Number.isFinite(value) && value >= 5000 ? value : 30_000;
+  let raw = null;
+  try { raw = window.localStorage.getItem(REFRESH_STORAGE_KEY); } catch (_) {}
+  const saved = raw === null || raw === "" ? null : validRefreshMs(raw);
+  if (saved !== null) return saved;
+  const configured = validRefreshMs(getDashboardConfig().refreshMs);
+  return configured !== null && configured > 0 ? configured : 10_000;
+}
+
+function saveRefreshMs(ms) {
+  try { window.localStorage.setItem(REFRESH_STORAGE_KEY, String(ms)); } catch (_) {}
 }
 
 function looksLikeIp(value) {
@@ -1387,13 +1407,47 @@ function render(data) {
   }
 }
 
+// One fetch at a time; a response is rendered only if no newer refresh has started since.
 async function refresh() {
-  render(await fetchDashboardData());
+  if (state.refreshInFlight) return;
+  state.refreshInFlight = true;
+  const seq = ++state.refreshSeq;
+  const button = $("#refresh-now");
+  if (button) button.disabled = true;
+  try {
+    const data = await fetchDashboardData();
+    if (seq === state.refreshSeq) render(data);
+  } finally {
+    state.refreshInFlight = false;
+    if (button) button.disabled = false;
+  }
+}
+
+function updateCountdown() {
+  const el = $("#refresh-countdown");
+  if (!el) return;
+  if (getRefreshMs() === 0) {
+    el.textContent = "· auto-refresh off";
+  } else if (document.hidden || state.nextRefreshAt === null) {
+    el.textContent = "· paused";
+  } else {
+    const secs = Math.max(0, Math.ceil((state.nextRefreshAt - Date.now()) / 1000));
+    el.textContent = `· next in ${secs} s`;
+  }
 }
 
 function startRefreshTimer() {
   stopRefreshTimer();
-  state.refreshTimerId = window.setInterval(refresh, getRefreshMs());
+  const ms = getRefreshMs();
+  if (ms > 0) {
+    state.nextRefreshAt = Date.now() + ms;
+    state.refreshTimerId = window.setInterval(() => {
+      state.nextRefreshAt = Date.now() + ms;
+      refresh();
+    }, ms);
+    state.countdownTimerId = window.setInterval(updateCountdown, 1000);
+  }
+  updateCountdown();
 }
 
 function stopRefreshTimer() {
@@ -1401,11 +1455,42 @@ function stopRefreshTimer() {
     window.clearInterval(state.refreshTimerId);
     state.refreshTimerId = null;
   }
+  if (state.countdownTimerId !== null) {
+    window.clearInterval(state.countdownTimerId);
+    state.countdownTimerId = null;
+  }
+  state.nextRefreshAt = null;
+  updateCountdown();
+}
+
+function initRefreshControls() {
+  const select = $("#refresh-interval");
+  if (select) {
+    const current = String(getRefreshMs());
+    if (![...select.options].some((o) => o.value === current)) {
+      select.add(new Option(`${Math.round(Number(current) / 1000)} s`, current));
+    }
+    select.value = current;
+    select.addEventListener("change", () => {
+      const ms = validRefreshMs(select.value);
+      if (ms === null) return;
+      saveRefreshMs(ms);
+      if (!document.hidden) startRefreshTimer();
+    });
+  }
+  const button = $("#refresh-now");
+  if (button) {
+    button.addEventListener("click", async () => {
+      await refresh();
+      if (!document.hidden) startRefreshTimer(); // restart the countdown from the manual refresh
+    });
+  }
 }
 
 async function startDashboard() {
   await DASHBOARD_CONFIG_READY;
   initMinerSorting();
+  initRefreshControls();
   await refresh();
   startRefreshTimer();
 
