@@ -39,6 +39,25 @@ function coinbaseTx({ version = 6, outputs }) {
   return HEADERS[version] + vin + vout + "00000000";
 }
 
+// V7 (ZIP 248) coinbase, laid out like a live zebrad 8.0.0 mainnet NU8 coinbase
+// (height 3,693,541, 2026-12-19): 16-byte header, value deltas (transparent,
+// coinbase, burn), then the transparent effecting bundle (no legacy inputs, the
+// outputs, no PQ inputs/outputs) and the coinbase bundle, then an empty auth map.
+const V7_HEADER = "07000080" + "20a38787" + "9230e142" + "e55b3800";
+const V7_COINBASE_BUNDLE = "e55b380085ba1a030000000002000f5e5f0000000000010a943f000000000004f09fa69300";
+
+function v7CoinbaseTx({ outputs, inputs = 0 }) {
+  const vout = compactSize(outputs.length) +
+    outputs.map((o) => u64le(o.value) + compactSize(o.script.length / 2) + o.script).join("");
+  const transparent = compactSize(inputs) + vout + "00" + "00";
+  const total = outputs.reduce((s, o) => s + o.value, 0);
+  const deltas = "03" + "0000" + u64le(-total) + "0100" + u64le(total - 5000) + "0500" + u64le(5000);
+  const bundles = "02" +
+    "0000" + compactSize(transparent.length / 2) + transparent +
+    "0100" + compactSize(V7_COINBASE_BUNDLE.length / 2) + V7_COINBASE_BUNDLE;
+  return V7_HEADER + deltas + bundles + "00";
+}
+
 // Miner output 41,670,668 zat (NU7 subsidy share + fee share) plus the lockbox P2SH output.
 const NU7_OUTPUTS = [
   { value: 41670668, script: p2pkh(POOL_HASH160) },
@@ -60,4 +79,4 @@ function template({ prev = "00000000006d0000000000000000000000000000000000000000
   };
 }
 
-module.exports = { POOL_ADDRESS, POOL_HASH160, OTHER_HASH160, p2pkh, p2sh, coinbaseTx, NU7_OUTPUTS, template };
+module.exports = { POOL_ADDRESS, POOL_HASH160, OTHER_HASH160, p2pkh, p2sh, coinbaseTx, v7CoinbaseTx, V7_COINBASE_BUNDLE, NU7_OUTPUTS, template };
