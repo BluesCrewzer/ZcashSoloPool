@@ -2,7 +2,7 @@
   const defaults = {
     apiBase: "",
     apiKey: "",
-    refreshMs: 30000,
+    refreshMs: 10000,
   };
 
   const existing = (typeof window.DASHBOARD_CONFIG === "object" && window.DASHBOARD_CONFIG)

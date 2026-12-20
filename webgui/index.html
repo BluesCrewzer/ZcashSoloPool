@@ -44,6 +44,17 @@
           <h2 id="pool-overview-title">Pool Overview</h2>
           <div class="panel-header-right">
             <span id="last-updated" class="muted">Loading…</span>
+            <span id="refresh-countdown" class="muted" aria-live="off"></span>
+            <label class="refresh-control muted" for="refresh-interval">Auto-refresh
+              <select id="refresh-interval">
+                <option value="0">Off</option>
+                <option value="5000">5 s</option>
+                <option value="10000" selected>10 s</option>
+                <option value="30000">30 s</option>
+                <option value="60000">60 s</option>
+              </select>
+            </label>
+            <button id="refresh-now" type="button" class="refresh-button" title="Refresh now">Refresh</button>
           </div>
         </div>
 
