@@ -59,6 +59,12 @@ test("zebrad warm-up replies still count as not ready", () => {
   assert.strictEqual(ZcashRPC.isNodeNotReadyError(new Error("Verifying blocks")), true);
 });
 
+test("a node still catching up to the tip counts as not ready", () => {
+  const msg = "Zebra has not synced to the chain tip, time since tip: TimeDelta { secs: 2215639, nanos: 0 }";
+  assert.strictEqual(ZcashRPC.isNodeNotReadyError({ rpc: { code: -10, message: msg } }), true);
+  assert.strictEqual(ZcashRPC.isNodeNotReadyError(new Error(msg)), true);
+});
+
 test("real RPC and auth failures are still fatal", () => {
   assert.strictEqual(ZcashRPC.isNodeNotReadyError({ rpc: { code: -8, message: "Invalid parameter" } }), false);
   const auth = new Error("RPC getblockchaininfo Failed: 401 - Request failed with status code 401");
