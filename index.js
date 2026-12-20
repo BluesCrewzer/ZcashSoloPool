@@ -571,23 +571,7 @@ class ZCashSoloPool {
   }
 
   isNodeWarmupError(error) {
-    const code = error && error.rpc ? error.rpc.code : null;
-    const msg = String(
-      (error && error.rpc && error.rpc.message) ||
-      (error && error.message) ||
-      ""
-    ).toLowerCase();
-
-    return (
-      code === -28 ||
-      msg.includes("warming up") ||
-      msg.includes("warmup") ||
-      msg.includes("loading") ||
-      msg.includes("verifying blocks") ||
-      msg.includes("rescanning") ||
-      msg.includes("reindex") ||
-      msg.includes("downloading")
-    );
+    return ZcashRPC.isNodeNotReadyError(error);
   }
 
   async waitForNodeReady() {
@@ -980,6 +964,7 @@ class ZCashSoloPool {
 const pool = new ZCashSoloPool(process.argv[2] || "./config.json");
 pool.start().catch((error) => {
   pool.logger.error(`[Startup] Fatal error: ${error.message}`);
+  try { pool.logger.shutdown(); } catch (_) {}
   process.exit(1);
 });
 
