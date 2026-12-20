@@ -47,6 +47,12 @@ test("a node that drops the connection mid-start counts as not ready", async () 
   }
 });
 
+test("a node container whose address is not up yet counts as not ready", () => {
+  const e = new Error("RPC getblockchaininfo Failed: Network Error - connect EHOSTUNREACH 172.30.42.4:18232");
+  e.code = "EHOSTUNREACH";
+  assert.strictEqual(ZcashRPC.isNodeNotReadyError(e), true);
+});
+
 test("zebrad warm-up replies still count as not ready", () => {
   assert.strictEqual(ZcashRPC.isNodeNotReadyError({ rpc: { code: -28, message: "x" } }), true);
   assert.strictEqual(ZcashRPC.isNodeNotReadyError(new Error("Loading block index...")), true);
